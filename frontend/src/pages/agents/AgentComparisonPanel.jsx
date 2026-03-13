@@ -6,17 +6,6 @@ import {
 } from "recharts";
 import { BarChart3, ShieldCheck, TrendingUp } from "lucide-react";
 
-// Resolved comparison data
-const resolvedData = [
-  { name: "Sarah M.", resolved: 172, color: "#6366f1" },
-  { name: "David K.", resolved: 140, color: "#6366f1" },
-  { name: "Priya S.", resolved: 138, color: "#6366f1" },
-  { name: "James L.", resolved: 110, color: "#6366f1" },
-  { name: "Maria G.", resolved: 108, color: "#6366f1" },
-  { name: "Alex T.", resolved: 84, color: "#6366f1" },
-  { name: "Rachel C.", resolved: 102, color: "#6366f1" },
-];
-
 // SLA trend data
 const slaTrend = [
   { month: "Sep", rate: 88.2 },
@@ -25,17 +14,6 @@ const slaTrend = [
   { month: "Dec", rate: 91.8 },
   { month: "Jan", rate: 93.2 },
   { month: "Feb", rate: 92.5 },
-];
-
-// Workload distribution
-const workloadData = [
-  { name: "Sarah M.", workload: 62 },
-  { name: "David K.", workload: 78 },
-  { name: "Priya S.", workload: 45 },
-  { name: "James L.", workload: 95 },
-  { name: "Maria G.", workload: 58 },
-  { name: "Alex T.", workload: 82 },
-  { name: "Rachel C.", workload: 50 },
 ];
 
 function getWorkloadBarColor(val) {
@@ -76,8 +54,24 @@ function MiniChart({ title, icon: Icon, children }) {
   );
 }
 
-export default function AgentComparisonPanel() {
+export default function AgentComparisonPanel({ agents = [] }) {
   const [hoveredBar, setHoveredBar] = useState(null);
+  const resolvedData = (agents.length ? agents : [])
+    .map((a) => ({
+      name: (a.name || "").split(" ").map((n) => n[0]).join("") || "AG",
+      resolved: a.total_resolved || 0,
+      color: "#6366f1",
+    }))
+    .sort((a, b) => b.resolved - a.resolved)
+    .slice(0, 8);
+
+  const workloadData = (agents.length ? agents : [])
+    .map((a) => ({
+      name: (a.name || "").split(" ").map((n) => n[0]).join("") || "AG",
+      workload: a.workload_percentage || 0,
+    }))
+    .sort((a, b) => b.workload - a.workload)
+    .slice(0, 8);
 
   return (
     <div>

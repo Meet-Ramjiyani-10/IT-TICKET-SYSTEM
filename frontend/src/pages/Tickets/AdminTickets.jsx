@@ -1,7 +1,7 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { PlusCircle, Radio } from "lucide-react";
-import { mockTickets } from "../../data/ticketData";
+import { ticketsAPI } from "../../services/api";
 import { getRiskLevel } from "../../utils/ticketHelpers";
 import TicketStats from "./TicketStats";
 import TicketFilters from "./TicketFilters";
@@ -9,7 +9,9 @@ import TicketMasterTable from "./TicketMasterTable";
 
 export default function AdminTickets() {
   const navigate = useNavigate();
+  const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
   const [filters, setFilters] = useState({
     search: "",
     status: "",
@@ -19,15 +21,41 @@ export default function AdminTickets() {
     risk: "",
   });
 
-  // Simulate refresh
-  const handleRefresh = () => {
+  const fetchTickets = useCallback(async () => {
     setLoading(true);
-    setTimeout(() => setLoading(false), 800);
-  };
+    setError(null);
+    try {
+      const res = await ticketsAPI.getAll({ limit: 200, sort: "-created" });
+      const source = res.data?.raw ?? res.data?.tickets ?? [];
+      const normalized = source.map((t) => ({
+        id: t.ticket_id ?? t.id,
+        title: t.title,
+        description: t.description,
+        category: t.category,
+        priority: t.priority,
+        predicted_risk: Number(t.predicted_risk ?? t.risk ?? 0),
+        sla_deadline: t.sla_deadline,
+        status: t.status,
+        assigned_agent: t.assigned_agent ?? t.assignee ?? "Unassigned",
+        created_at: t.created_at ?? t.created,
+        resolved_at: t.resolved_at,
+      }));
+      setTickets(normalized);
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to load tickets.");
+      setTickets([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchTickets();
+  }, [fetchTickets]);
 
   // Filter pipeline
   const filteredTickets = useMemo(() => {
-    let result = [...mockTickets];
+    let result = [...tickets];
 
     // Search by ID or Title
     if (filters.search.trim()) {
@@ -67,7 +95,12 @@ export default function AdminTickets() {
     }
 
     return result;
-  }, [filters]);
+  }, [filters, tickets]);
+
+  const agentOptions = useMemo(
+    () => [...new Set(tickets.map((t) => t.assigned_agent).filter(Boolean))].sort(),
+    [tickets]
+  );
 
   return (
     <div className="space-y-4">
@@ -96,14 +129,21 @@ export default function AdminTickets() {
       </div>
 
       {/* Section 1: Compact Operational Stats */}
-      <TicketStats tickets={mockTickets} />
+      <TicketStats tickets={tickets} />
+
+      {error && (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+          {error}
+        </div>
+      )}
 
       {/* Section 2: Filter + Action Control Panel */}
       <TicketFilters
         filters={filters}
         onChange={setFilters}
-        onRefresh={handleRefresh}
+        onRefresh={fetchTickets}
         loading={loading}
+        agentOptions={agentOptions}
       />
 
       {/* Section 3: Master Operations Table */}

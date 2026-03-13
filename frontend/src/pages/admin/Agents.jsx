@@ -1,12 +1,31 @@
 import { Activity } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import AgentSummaryBar from "../agents/AgentSummaryBar";
 import AgentPerformanceTable from "../agents/AgentPerformanceTable";
 import AgentComparisonPanel from "../agents/AgentComparisonPanel";
 import AgentWorkloadPanel from "../agents/AgentWorkloadPanel";
-import { agents } from "../../data/agentData";
+import { agentsAPI } from "../../services/api";
 
 // ── Page Component ───────────────────────────────────────────────
 export default function Agents() {
+  const [agents, setAgents] = useState([]);
+  const [error, setError] = useState(null);
+
+  const fetchAgents = useCallback(async () => {
+    setError(null);
+    try {
+      const res = await agentsAPI.getAll();
+      setAgents(res.data ?? []);
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to load agents.");
+      setAgents([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchAgents();
+  }, [fetchAgents]);
+
   return (
     <div className="space-y-4">
       {/* Page header — analytical / indigo accent */}
@@ -23,6 +42,12 @@ export default function Agents() {
           </p>
         </div>
       </div>
+
+      {error && (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+          {error}
+        </div>
+      )}
 
       {/* Section 1 — Summary Bar */}
       <AgentSummaryBar agents={agents} />

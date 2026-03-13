@@ -1,5 +1,4 @@
 import { Search, Download, RefreshCw, Layers, Calendar } from "lucide-react";
-import { AGENTS, CATEGORIES } from "../../data/ticketData";
 
 const STATUSES = ["Open", "In Progress", "Resolved", "Closed", "Escalated"];
 const PRIORITIES = ["Critical", "High", "Medium", "Low"];
@@ -25,7 +24,7 @@ function FilterSelect({ label, value, onChange, options }) {
   );
 }
 
-export default function TicketFilters({ filters, onChange, onRefresh, loading }) {
+export default function TicketFilters({ filters, onChange, onRefresh, loading, agentOptions = [] }) {
   const handleChange = (key) => (val) => {
     onChange({ ...filters, [key]: val });
   };
@@ -89,7 +88,7 @@ export default function TicketFilters({ filters, onChange, onRefresh, loading })
           label="Agent"
           value={filters.agent}
           onChange={handleChange("agent")}
-          options={AGENTS}
+          options={agentOptions}
         />
 
         {/* Date placeholder */}

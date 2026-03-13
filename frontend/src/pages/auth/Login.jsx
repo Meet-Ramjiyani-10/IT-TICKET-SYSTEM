@@ -1,20 +1,38 @@
 
-import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { Bot, ArrowLeft } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 
 export default function Login() {
 	const [email, setEmail] = useState('');
 	const [password, setPassword] = useState('');
+	const [error, setError] = useState('');
+	const [submitting, setSubmitting] = useState(false);
 
 	const navigate = useNavigate();
+	const location = useLocation();
+	const { login, isAuthenticated } = useAuth();
 
-	const handleSubmit = (e) => {
+	useEffect(() => {
+		if (isAuthenticated) {
+			navigate('/dashboard', { replace: true });
+		}
+	}, [isAuthenticated, navigate]);
+
+	const handleSubmit = async (e) => {
 		e.preventDefault();
-		// No auth logic – UI only. Keep controlled inputs.
-		console.log('Login attempt', { email, password });
-		// Temporary UI-only navigation to dashboard after submit
-		navigate('/dashboard');
+		setError('');
+		setSubmitting(true);
+		try {
+			await login({ email, password });
+			const redirectTo = location.state?.from?.pathname || '/dashboard';
+			navigate(redirectTo, { replace: true });
+		} catch (err) {
+			setError(err?.response?.data?.detail || err?.response?.data?.message || 'Invalid email or password');
+		} finally {
+			setSubmitting(false);
+		}
 	};
 
 	return (
@@ -68,6 +86,11 @@ export default function Login() {
 					<div className="bg-white shadow-lg rounded-xl p-8">
 						<h2 className="text-2xl font-semibold text-gray-900">Sign In</h2>
 						<p className="mt-1 text-sm text-gray-500">Sign in to continue to IT Service Desk AI</p>
+						{error && (
+							<div className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+								{error}
+							</div>
+						)}
 
 						<form onSubmit={handleSubmit} className="mt-6" noValidate>
 							<div>
@@ -112,9 +135,10 @@ export default function Login() {
 							<div className="mt-6">
 								<button
 									type="submit"
-										className="w-full inline-flex items-center justify-center px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition"
+									disabled={submitting}
+										className="w-full inline-flex items-center justify-center px-4 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-medium rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition"
 								>
-									Login
+									{submitting ? 'Signing in...' : 'Login'}
 								</button>
 							</div>
 

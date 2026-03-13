@@ -1,5 +1,5 @@
 import { useParams, useNavigate } from "react-router-dom";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   Clock,
@@ -17,7 +17,7 @@ import {
   Tag,
   CheckCircle2,
 } from "lucide-react";
-import { mockTickets, AGENTS } from "../../data/ticketData";
+import { agentsAPI, ticketsAPI } from "../../services/api";
 import {
   getPriorityColor,
   getRiskColor,
@@ -55,11 +55,84 @@ const mockComments = [
 export default function TicketDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [ticket, setTicket] = useState(null);
+  const [agents, setAgents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [comment, setComment] = useState("");
   const [assignedAgent, setAssignedAgent] = useState("");
+  const [savingAssign, setSavingAssign] = useState(false);
 
-  // Find ticket by id
-  const ticket = mockTickets.find((t) => t.id === id);
+  useEffect(() => {
+    const fetchDetails = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const [ticketRes, agentsRes] = await Promise.all([
+          ticketsAPI.getById(id),
+          agentsAPI.getAll(),
+        ]);
+
+        const raw = ticketRes.data || {};
+        setTicket({
+          ...raw,
+          id: raw.ticket_id ?? raw.id,
+          predicted_category: raw.predicted_category ?? raw.category,
+          predicted_priority: raw.predicted_priority ?? raw.priority,
+          predicted_risk: Number(raw.predicted_risk ?? Math.round((raw.breach_probability || 0) * 100)),
+          assigned_agent: raw.assigned_agent ?? "Unassigned",
+          created_by: raw.created_by ?? raw.reporter_name ?? "System",
+        });
+
+        setAgents((agentsRes.data ?? []).map((a) => a.name).filter(Boolean));
+      } catch (err) {
+        setError(err.response?.data?.message || "Failed to load ticket details.");
+        setTicket(null);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    if (id) fetchDetails();
+  }, [id]);
+
+  const handleReassign = async () => {
+    if (!assignedAgent || !ticket?.id) return;
+    setSavingAssign(true);
+    try {
+      await ticketsAPI.update(ticket.id, { assignee: assignedAgent });
+      setTicket((prev) => ({ ...prev, assigned_agent: assignedAgent }));
+      setAssignedAgent("");
+    } finally {
+      setSavingAssign(false);
+    }
+  };
+
+  const availableAgents = useMemo(
+    () => agents.filter((a) => a !== ticket?.assigned_agent),
+    [agents, ticket?.assigned_agent]
+  );
+
+  if (loading) {
+    return <div className="py-10 text-sm text-slate-500">Loading ticket details...</div>;
+  }
+
+  if (error) {
+    return (
+      <div className="space-y-4 py-10">
+        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+          {error}
+        </div>
+        <button
+          onClick={() => navigate("/admin/tickets")}
+          className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Back to Tickets
+        </button>
+      </div>
+    );
+  }
 
   if (!ticket) {
     return (
@@ -327,7 +400,7 @@ export default function TicketDetails() {
                     transition-colors"
                 >
                   <option value="">Select agent...</option>
-                  {AGENTS.filter((a) => a !== ticket.assigned_agent).map(
+                  {availableAgents.map(
                     (agent) => (
                       <option key={agent} value={agent}>
                         {agent}
@@ -337,9 +410,13 @@ export default function TicketDetails() {
                 </select>
               </div>
               <div className="flex gap-2">
-                <button className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors">
+                <button
+                  onClick={handleReassign}
+                  disabled={!assignedAgent || savingAssign}
+                  className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50"
+                >
                   <UserCog className="w-4 h-4" />
-                  Reassign
+                  {savingAssign ? "Saving..." : "Reassign"}
                 </button>
                 <button className="flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100 transition-colors">
                   <ArrowUpCircle className="w-4 h-4" />

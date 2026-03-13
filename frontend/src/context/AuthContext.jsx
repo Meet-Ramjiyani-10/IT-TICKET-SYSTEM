@@ -11,14 +11,15 @@ export function AuthProvider({ children }) {
   // Check for existing session on mount
   useEffect(() => {
     const token = localStorage.getItem("token");
-    if (token && token !== "demo-token") {
+    if (token) {
       authAPI.me()
         .then((res) => setUser(res.data))
-        .catch(() => localStorage.removeItem("token"))
+        .catch(() => {
+          localStorage.removeItem("token");
+          setUser(null);
+        })
         .finally(() => setLoading(false));
     } else {
-      // No token or demo token — skip API call
-      if (token === "demo-token") setUser({ name: "Admin", email: "admin@company.com" });
       setLoading(false);
     }
   }, []);

@@ -1,14 +1,16 @@
+import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   ArrowLeft, Clock, ShieldCheck, Star,
   AlertTriangle, Ticket, CheckCircle2, UserCircle,
-  Briefcase, Gauge, Activity,
+  Activity,
 } from "lucide-react";
 import {
-  agents, agentTickets,
   getSlaColor, getCsatColor, getStatusConfig,
   getSlaRiskColor, getSlaRiskBg, getWorkloadColor,
 } from "../../data/agentData";
+import { agentsAPI } from "../../services/api";
+import { getSlaCountdown } from "../../utils/ticketHelpers";
 
 // ── Compact stat pill used in the metrics row ────────────────────
 function MetricPill({ icon: Icon, label, value, accent = "indigo" }) {
@@ -70,9 +72,61 @@ function StatusBadge({ status }) {
 export default function AgentProfile() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [agent, setAgent] = useState(null);
+  const [tickets, setTickets] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-  const agent = agents.find((a) => a.id === id);
-  const tickets = agentTickets[id] || [];
+  useEffect(() => {
+    const fetchAgent = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await agentsAPI.getPerformance(id);
+        const agentData = res.data?.agent ?? null;
+        const ticketData = (res.data?.tickets ?? []).map((t) => ({
+          id: t.ticket_id ?? t.id,
+          title: t.title,
+          priority: t.priority,
+          sla_risk: Number(t.predicted_risk ?? 0),
+          time_remaining: getSlaCountdown(t.sla_deadline).label,
+          status: t.status,
+        }));
+        setAgent(agentData);
+        setTickets(ticketData);
+      } catch (err) {
+        setError(err.response?.data?.message || "Failed to load agent profile.");
+        setAgent(null);
+        setTickets([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    if (id) fetchAgent();
+  }, [id]);
+
+  if (loading) {
+    return (
+      <div className="py-10 text-sm text-slate-500">Loading agent profile...</div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="space-y-4 py-10">
+        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+          {error}
+        </div>
+        <button
+          onClick={() => navigate("/admin/agents")}
+          className="flex items-center gap-2 text-sm text-indigo-600 hover:text-indigo-700 font-medium"
+        >
+          <ArrowLeft className="w-4 h-4" /> Back to Agents
+        </button>
+      </div>
+    );
+  }
 
   if (!agent) {
     return (

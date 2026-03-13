@@ -244,7 +244,7 @@ export default function AgentPerformanceTable({ agents = [] }) {
       {totalPages > 1 && (
         <div className="flex items-center justify-between px-4 py-2.5 border-t border-slate-100 bg-slate-50/30">
           <p className="text-[11px] text-slate-400">
-            {(page - 1) * perPage + 1}–{Math.min(page * perPage, filtered.length)} of {filtered.length}
+            {(page - 1) * perPage + 1}-{Math.min(page * perPage, filtered.length)} of {filtered.length}
           </p>
           <div className="flex items-center gap-0.5">
             <button
